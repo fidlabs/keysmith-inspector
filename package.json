@@ -19,21 +19,21 @@
     "format": "biome check --write ."
   },
   "dependencies": {
-    "@filoz/keysmith": "^0.2.0",
+    "@filoz/keysmith": "^0.2.1",
     "cborg": "^6.2.1",
-    "filecoin-encryption-envelope": "0.1.0",
+    "filecoin-encryption-envelope": "0.1.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "viem": "^2.21.0"
+    "viem": "^2.58.10"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.5.15",
-    "@types/node": "^24.0.0",
-    "@types/react": "^19.3.0",
+    "@biomejs/biome": "2.6.10",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.2",
+    "@vitejs/plugin-react": "^6.3.1",
     "typescript": "^7.0.2",
-    "vite": "^8.3.2"
+    "vite": "^8.4.1"
   },
   "pnpm": {
     "overrides": {
