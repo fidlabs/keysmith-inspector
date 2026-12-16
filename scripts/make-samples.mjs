@@ -94,16 +94,16 @@ const sessionGrant = root('groupKey', session, 0)
 const sessionRoot = await root('groupKey', delegator, 1)
 
 // 7, 8. The Authorization header for one gated fetch of a piece (an outer CAR), signed by the chain's final bearer and
-// checked as the gate checks it. As keysmith's authorizationHeader() builds it; use that once a release has it.
+// checked as the gate checks it.
 async function header(bearer, chain, piece) {
   const pieceCid = (await calculate(piece.car)).bytes
   const now = Math.floor(Date.now() / 1000)
-  const request = await ks.signRequest(bearer.account, chain, { pieceCid, expires: now + 240 })
-  const presentation = ks.encodePresentation(chain, request)
+  const value = await ks.authorizationHeader(bearer.account, chain, { pieceCid, now })
+  const presentation = Buffer.from(value.slice('FOC-Grant '.length), 'base64url')
   const labels = piece.pieceKey.appMetadata
   const served = await ks.verifyPresentation(presentation, { pieceCid, piece: labels, chainId: CHAIN_ID, now })
   assert.equal(served.bearer, bearer.account.address)
-  return `Authorization: FOC-Grant ${b64(presentation)}`
+  return `Authorization: ${value}`
 }
 const nested = ks.delegateClaim(delegator.account, sessionRoot.chain, {
   parentKey: sessionRoot.nodeKey,
@@ -191,7 +191,7 @@ const samples = [
 // fetches /download/<piece> with a request it signs. The upload above stands in for the private one.
 async function privateSamples() {
   const pieceCid = (await calculate(car)).toString()
-  const target = { pieceCid, providers: ['https://sp.invalid/pdp'], chainId: Number(CHAIN_ID) }
+  const target = { cid: pieceCid, providers: ['https://sp.invalid/pdp'], chainId: Number(CHAIN_ID) }
   const byOwner = await createShare({
     sender: { owner },
     rootCid,
@@ -215,7 +215,7 @@ async function privateSamples() {
     labels: inTeam.pieceKey.appMetadata,
     mode: 'open',
     viewer: VIEWER,
-    private: { ...target, pieceCid: (await calculate(inTeam.car)).toString() },
+    private: { ...target, cid: (await calculate(inTeam.car)).toString() },
   })
   const token = (await header(session, (await sessionGrant).chain, { pieceKey, car })).slice(
     'Authorization: FOC-Grant '.length
@@ -238,6 +238,17 @@ async function privateSamples() {
       about:
         "The query form of an Authorization header, as the viewer fetches a private upload: the session key's grant chain and its request for the upload's piece, as Curio's gate reads them. This one has long expired.",
       items: [{ label: 'Request URL', text: `https://sp.invalid/pdp/download/${pieceCid}?foc_grant=${token}` }],
+    },
+    {
+      title: 'An Authorization header with a scope request',
+      about:
+        "The session key's grant chain again, with a scope request: it names no piece, so one signature fetches every piece the chain reaches, as when one provider copies a data set from another. Whoever sees it can do the same until it expires, so a real one is short-lived and used sparingly; this one has long expired.",
+      items: [
+        {
+          label: 'Authorization header',
+          text: `Authorization: ${await ks.scopeAuthorizationHeader(session.account, (await sessionGrant).chain)}`,
+        },
+      ],
     },
   ]
 }

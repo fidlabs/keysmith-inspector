@@ -35,8 +35,8 @@ function title(view: View): string {
         : 'A Keysmith grant'
     case 'presentation':
       return view.chain
-        ? `A FOC-Grant presentation: ${view.chain.links.length} link(s) and a request${view.request ? `, valid until ${new Date(view.request.expires * 1000).toLocaleString()}` : ''}`
-        : 'A FOC-Grant presentation'
+        ? `A FOC-Grant presentation: ${view.chain.links.length} link(s) and a ${view.scope ? 'scope request' : 'request'}${view.request ? `, valid until ${new Date(view.request.expires * 1000).toLocaleString()}` : ''}`
+        : `A FOC-Grant presentation${view.scope ? ': a scope request' : ''}`
     default:
       return 'Unrecognised bytes'
   }
@@ -344,11 +344,14 @@ export function Inspector() {
           {(view.kind === 'grant' || view.kind === 'presentation') && view.strictError ? (
             <p className="notice notice-error">Keysmith refuses this: {view.strictError}</p>
           ) : null}
-          {(view.kind === 'grant' || view.kind === 'presentation') && !view.strictError ? (
-            <p className="notice notice-ok">
-              Keysmith 0.1.0's strict decoder accepts it. Signatures are not checked here, and newer gates (Curio, later
-              Keysmith) also refuse non-canonical CBOR and high-s signatures.
+          {view.kind === 'presentation' && view.scope ? (
+            <p className="notice notice-warn">
+              A scope request: it names no piece, so until it expires whoever holds this header can fetch every piece
+              the claim chain reaches. Curio 1.29.5 and later accept one.
             </p>
+          ) : null}
+          {(view.kind === 'grant' || view.kind === 'presentation') && !view.strictError ? (
+            <p className="notice notice-ok">Keysmith's strict decoder accepts it. Signatures are not checked here.</p>
           ) : null}
           <div className="bytes-view">
             {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only cross-highlights; the field list gives every byte range as text */}
