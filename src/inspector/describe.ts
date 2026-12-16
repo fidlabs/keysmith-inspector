@@ -54,7 +54,9 @@ export interface PresentationView {
   fields: Field[]
   strictError?: string
   chain?: Keysmith.ClaimChain
-  request?: Keysmith.ReadRequest
+  request?: Keysmith.ReadRequest | Keysmith.ReadScopeRequest
+  /** A scope request: it names no piece, so it fetches every piece the chain reaches. */
+  scope?: boolean
 }
 export interface UnknownView {
   kind: 'unknown'
@@ -524,7 +526,7 @@ function describeArray(bytes: Uint8Array, root: CborNode): GrantView | Presentat
       kind: 'unknown',
       fields: [field('CBOR array', root, 0, 'structure')],
       reason:
-        'A keysmith 0.1.0 (format 1) delivery or presentation. This inspector reads format 2 (keysmith 0.2.0) only, as Curio and filecoin-pin now do.',
+        'A keysmith 0.1.0 (format 1) delivery or presentation. This inspector reads format 2 (keysmith 0.2.0 and later) only, as Curio and filecoin-pin now do.',
     }
   }
   if (root.items?.length !== 3 || version?.value !== 2 || chain?.major !== 4 || third == null) {
@@ -574,6 +576,7 @@ function describeArray(bytes: Uint8Array, root: CborNode): GrantView | Presentat
     }
   }
   if (third.major === 5) {
+    const scope = !third.entries?.some(([key]) => key.value === 0)
     const fields = [
       ...head,
       field(
@@ -581,8 +584,10 @@ function describeArray(bytes: Uint8Array, root: CborNode): GrantView | Presentat
         { start: third.start, end: third.head },
         1,
         'structure',
-        undefined,
-        'signed by the final bearer'
+        scope ? 'scope request' : undefined,
+        scope
+          ? 'no pieceCid (0): it fetches every piece the chain reaches, for whoever holds it, until it expires'
+          : 'signed by the final bearer'
       ),
     ]
     for (const [key, value] of third.entries ?? []) {
@@ -595,15 +600,23 @@ function describeArray(bytes: Uint8Array, root: CborNode): GrantView | Presentat
           2,
           known?.group ?? 'info',
           shown,
-          known?.note ?? 'unknown field'
+          scope && key.value === 2
+            ? "EIP-712 ReadScopeRequest signature by the chain's final bearer, over the final link's ReadGrant hash: it holds for this chain only"
+            : (known?.note ?? 'unknown field')
         )
       )
     }
     try {
       const decoded = Keysmith.decodePresentation(bytes)
-      return { kind: 'presentation', fields, chain: decoded.chain, request: decoded.request }
+      return {
+        kind: 'presentation',
+        fields,
+        scope,
+        chain: decoded.chain,
+        request: decoded.request,
+      }
     } catch (err) {
-      return { kind: 'presentation', fields, strictError: (err as Error).message }
+      return { kind: 'presentation', fields, scope, strictError: (err as Error).message }
     }
   }
   return {
@@ -634,7 +647,7 @@ export async function openWithKey(
     const { key, claim } = await Keysmith.openDelivery(privateKey, bytes)
     return { key, node: claim.node }
   } catch (err) {
-    if (!(err as Error).message.includes("checking it needs the piece's labels")) throw err
+    if ((err as Keysmith.KeysmithError).code !== 'needs-piece-labels') throw err
   }
   const { chain, grant } = Keysmith.decodeDelivery(bytes)
   const final = chain.links.at(-1)

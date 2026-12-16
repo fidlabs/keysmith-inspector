@@ -49,6 +49,24 @@ test('a FOC-Grant header is a presentation with its request', () => {
   assert.ok(view.kind === 'presentation' && !view.strictError && view.request && view.chain?.links.length === 2)
 })
 
+test('a scope request, with no piece CID, is flagged', () => {
+  // "Scope request: B fetches an agent-memory piece", from keysmith's claim vectors
+  const view = inspectBytes(
+    Uint8Array.from(
+      '830282ab0002016867726f75704b65790254f39fd6e51aad88f6f4ce6ab8827279cfffb92266035000112233445566778899aabbccddeeff045470997970c51812dc3a010c7d01b50e0d17dc79c80501061a0004cb2f0750577089220f63dc662b4fc4a60abe1b48085841473830ace56d55e42944e24ee36b941f0c3316c349fd4fee7f3fb76ffac5f3c7298e644c9bc0250cda4cf69522db4fba147205bcfc9dc092fbf9e444384e0e751b0a50577089220f63dc662b4fc4a60abe1b480b1a6add4680a60002017267726f75703a6167656e742d6d656d6f727904543c44cdddb6a900fa2b585dd299e03d12fa4293bc05000750bec8178d4bf4d1213e213b2d5bc77d4e085841f57f5f10f3c4ee8f47a532ad788a1368204ccc1c676e26f137e3cb25f64977e02dbce6610d9898d32184f0f6e93bdf1f4e0e2b4c66e8ec29fdd813c3fd0512411ba2011a6ad41b3c0258416558b2b66d05967e0471a2f7f14b22f2f83d506cd9abf4582d6fcfdc4c22f2c252752eec2fa83930be5d38b7b29da44c5ccc30523ae340c67ba4c0a2a8893ed01c'.match(
+        /../g
+      )!,
+      (b) => parseInt(b, 16)
+    )
+  )
+  assert.ok(view.kind === 'presentation' && view.scope && !view.strictError)
+  assert.ok(view.fields.some((f) => f.note?.includes('ReadScopeRequest')))
+  assert.ok(!view.fields.some((f) => f.label === 'pieceCid (0)'))
+  assert.ok(view.chain?.links.length === 2 && view.request && !('pieceCid' in view.request))
+  const named = inspectBytes(parsed(HEADER).bytes)
+  assert.ok(named.kind === 'presentation' && !named.scope)
+})
+
 test('a grant reaches Curio the ways its gate reads one, and other credentials stay hidden', () => {
   const token = HEADER.slice('Authorization: FOC-Grant '.length)
   for (const [text, source] of [
@@ -239,7 +257,7 @@ test('every sample inspects, and its keys open it', async () => {
   // The header: the group key Grant's chain, and its session key's request for the upload, which the gate serves.
   const header = parsed(SAMPLES[6]!.items[0]!.text)
   const view = inspectBytes(header.bytes)
-  assert.ok(view.kind === 'presentation' && !view.strictError && view.request)
+  assert.ok(view.kind === 'presentation' && !view.strictError && view.request?.pieceCid)
   const session = parseText(SAMPLES[3]!.items[1]!.text, { danger: true })
   assert.ok(session.ok && session.key)
   const claim = await verifyPresentation(header.bytes, {
@@ -248,6 +266,18 @@ test('every sample inspects, and its keys open it', async () => {
     chainId: 314159n,
     now: view.request.expires - 1,
   })
+
+  // The scope request: the same chain, naming no piece, which the gate serves for that piece too.
+  const scope = parsed(SAMPLES[11]!.items[0]!.text)
+  const scoped = inspectBytes(scope.bytes)
+  assert.ok(scoped.kind === 'presentation' && scoped.scope && !scoped.strictError && scoped.request)
+  const byScope = await verifyPresentation(scope.bytes, {
+    pieceCid: view.request.pieceCid,
+    piece: piece.metadata,
+    chainId: 314159n,
+    now: scoped.request.expires - 1,
+  })
+  assert.equal(byScope.bearer, claim.bearer)
   assert.equal(claim.bearer, privateKeyToAccount(session.key).address)
 
   // The nested header: the nested Grant's chain (group key, then team/alice), and the agent's request.

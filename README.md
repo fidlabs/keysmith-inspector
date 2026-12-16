@@ -15,7 +15,8 @@ It accepts:
   `Authorization: <base64url>`, Basic auth as user `FOC Grant` (or `FOC%20Grant`), a `FOC Grant` cookie, or a
   `foc_grant=` query (a `/download/<piece>?foc_grant=…` URL, as the viewer fetches a private upload). It shows
   the claim chain and the request a gating provider checks, and notes what Curio would refuse (another scheme
-  spelling, standard base64). Another user's Basic password and other cookies are never decoded or shown
+  spelling, standard base64). A scope request (one with no piece CID, good for every piece the chain reaches) is
+  flagged as one. Another user's Basic password and other cookies are never decoded or shown
 - a FEE envelope file (`encrypted.fee`), or the CAR an encrypted upload is stored as (the envelope inside it is shown),
   or raw bytes as hex, base64 or base64url
 
@@ -32,7 +33,7 @@ page.
 
 A folded "Test data to try" section at the bottom has samples made with throwaway keys: an encrypted upload, open and
 restricted share links, Grants for a group key, a group and a two-link chain, Authorization headers, a private upload's
-share links (from the owner and from a session key) and a `foc_grant` request URL.
+share links (from the owner and from a session key), a `foc_grant` request URL and a scope request.
 
 Everything runs in the browser. The built page carries a Content Security Policy with `connect-src 'none'`, so it
 cannot make network requests; check it in your browser's developer tools.
@@ -41,7 +42,7 @@ cannot make network requests; check it in your browser's developer tools.
 
 Requires Node 24 and pnpm (`corepack enable`).
 
-It reads Keysmith format 2 (keysmith 0.2.0: group keys and groups), and refuses keysmith 0.1.0 data.
+It reads Keysmith format 2 (keysmith 0.2.0 and later: group keys and groups), and refuses keysmith 0.1.0 data.
 
 ```bash
 pnpm install
