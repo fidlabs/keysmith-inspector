@@ -15,8 +15,8 @@ importers:
         specifier: ^0.3.1
         version: 0.3.1(viem@2.57.16(typescript@7.0.2)(zod@4.6.7))
       cborg:
-        specifier: ^6.2.1
-        version: 6.2.1
+        specifier: ^7.0.1
+        version: 7.0.1
       filecoin-encryption-envelope:
         specifier: 0.1.0
         version: 0.1.0
@@ -410,10 +410,6 @@ packages:
 
   cborg@6.1.2:
     resolution: {integrity: sha512-hQfFh6FuuCDoycN68FtUpjtQx5kCtxOLA8msbpJZxjtxaMqxgHl+4GNwO+0YexH/lHmVzhhAKa0ua+vtmTRoVw==}
-    hasBin: true
-
-  cborg@6.2.1:
-    resolution: {integrity: sha512-DwiF3Jd5RW6kJuTQMzQb/sdZD03utp15EcQNOMTvE/ZYCdDPzETsGOY5lj8imKxbsEuYvOzcMSiKLiT4C2/2Lw==}
     hasBin: true
 
   cborg@7.0.1:
@@ -857,8 +853,6 @@ snapshots:
       zod: 4.6.7
 
   cborg@6.1.2: {}
-
-  cborg@6.2.1: {}
 
   cborg@7.0.1: {}
 
